@@ -395,7 +395,7 @@ export function createDefaultShortConfig(
     showMoveNotation: saved?.showMoveNotation ?? false,
     showNotes: saved?.showNotes ?? (hasNotes && maxPly <= 80),
     showResultCard: saved?.showResultCard ?? true,
-    soundEnabled: saved?.soundEnabled ?? true,
+    soundEnabled: saved?.soundEnabled ?? false,
     fps: 30,
     customTitle: '',
   };

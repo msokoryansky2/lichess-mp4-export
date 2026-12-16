@@ -94,6 +94,7 @@ describe('standalone chess-shorts PGN & Lichess helpers', () => {
     expect(cfg.showHeader).toBe(false);
     expect(cfg.showMoveNotation).toBe(false);
     expect(cfg.showResultCard).toBe(true);
+    expect(cfg.soundEnabled).toBe(false);
 
     const tl = buildShortTimeline(game, cfg);
     expect(tl.hasAnyEval).toBe(true);
