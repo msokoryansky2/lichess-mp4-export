@@ -1128,6 +1128,18 @@ export default function App() {
                 />
                 <span>Result Badges</span>
               </label>
+              <label
+                className="check-row"
+                title="Subtle piece lift, capture ripple, check/checkmate spotlight, and promotion/brilliant glint"
+              >
+                <input
+                  type="checkbox"
+                  disabled={exporting}
+                  checked={config.showVisualEffects}
+                  onChange={(e) => updateConfig({ showVisualEffects: e.target.checked })}
+                />
+                <span>Visual Effects</span>
+              </label>
               <label className="check-row">
                 <input
                   type="checkbox"

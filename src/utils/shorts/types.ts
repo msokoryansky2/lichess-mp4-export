@@ -145,6 +145,7 @@ export interface ShortConfig {
   showMoveNotation: boolean;
   showNotes: boolean;
   showResultCard: boolean;
+  showVisualEffects: boolean;
   soundEnabled: boolean;
   fps: number;
   customTitle: string;
@@ -171,6 +172,7 @@ export interface TimelineStep {
   capturedPiece: PieceCode | null;
   isCapture: boolean;
   isCastle: boolean;
+  isPromotion: boolean;
   isCheck: boolean;
   isCheckmate: boolean;
   checkKingSquare: string | null;
