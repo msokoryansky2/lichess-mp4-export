@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import type { GameDetail, GamePly, MoveQuality } from '../types/chess';
 import { whiteCpToExpected } from './evalScale';
+import { parseUciToGameDetail } from './uciLoader';
 
 const NAG_TO_QUALITY: Record<string, MoveQuality> = {
   $1: 'great',
@@ -341,7 +342,11 @@ export function parsePgnToGameDetail(
   }
 
   if (plies.length < 2) {
-    throw new Error('Could not parse any valid chess moves from this PGN.');
+    try {
+      return parseUciToGameDetail(trimmed, opts);
+    } catch {
+      throw new Error('Could not parse any valid chess moves from this PGN.');
+    }
   }
 
   // If evals exist, seed ply 0 with 0.0 / 50% so the eval bar starts smoothly

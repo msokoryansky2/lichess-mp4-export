@@ -8,6 +8,7 @@ import {
 } from './utils/lichessApi';
 import { fetchChessComUserGames } from './utils/chessComApi';
 import { parsePgnToGameDetail } from './utils/pgnLoader';
+import { EXAMPLE_GAME_UCI, parseUciToGameDetail } from './utils/uciLoader';
 import { LiveShortAudioPlayer } from './utils/shorts/audio';
 import {
   detectEncoderCapability,
@@ -34,7 +35,7 @@ import {
   type ShortThemeId,
 } from './utils/shorts/types';
 
-type SourceTab = 'lichess_url' | 'lichess_user' | 'chesscom_user' | 'pgn';
+type SourceTab = 'lichess_url' | 'lichess_user' | 'chesscom_user' | 'pgn' | 'uci';
 
 function formatSeconds(ms: number): string {
   const sec = Math.max(0, ms / 1000);
@@ -72,6 +73,10 @@ export default function App() {
   const [usernameInput, setUsernameInput] = useState('');
   const [chessComInput, setChessComInput] = useState('');
   const [pgnInput, setPgnInput] = useState('');
+  const [uciInput, setUciInput] = useState('');
+  const [uciWhite, setUciWhite] = useState('');
+  const [uciBlack, setUciBlack] = useState('');
+  const [uciResult, setUciResult] = useState('');
   const [loadingSource, setLoadingSource] = useState(false);
   const [sourceError, setSourceError] = useState('');
   const [userGames, setUserGames] = useState<LichessUserGameItem[]>([]);
@@ -425,6 +430,42 @@ export default function App() {
     reader.readAsText(file);
   };
 
+  const handleLoadUci = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSourceError('');
+    try {
+      const detail = parseUciToGameDetail(uciInput, {
+        whiteName: uciWhite,
+        blackName: uciBlack,
+        result: uciResult,
+      });
+      activateGame(detail, detail.user_color, false);
+    } catch (err) {
+      setSourceError(err instanceof Error ? err.message : 'Could not parse UCI moves.');
+    }
+  };
+
+  const handleUciFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      setUciInput(text);
+      try {
+        const detail = parseUciToGameDetail(text, {
+          whiteName: uciWhite,
+          blackName: uciBlack,
+          result: uciResult,
+        });
+        activateGame(detail, detail.user_color, false);
+      } catch (err) {
+        setSourceError(err instanceof Error ? err.message : 'Could not parse UCI file.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
   const togglePlay = () => {
     if (exporting) return;
     if (!playing && playTimeMs >= timeline.totalDurationMs - 50) {
@@ -523,7 +564,7 @@ export default function App() {
           <span className="brand-icon" aria-hidden="true">♞</span>
           <div className="brand-text">
             <strong>Chess Shorts</strong>
-            <span className="muted">Lichess · Chess.com · PGN to MP4</span>
+            <span className="muted">Lichess · Chess.com · PGN · UCI to MP4</span>
           </div>
         </div>
         <div className="header-meta">
@@ -588,6 +629,17 @@ export default function App() {
             }}
           >
             Paste PGN
+          </button>
+          <button
+            type="button"
+            className={`tab-pill ${sourceTab === 'uci' ? 'active' : ''}`}
+            disabled={exporting}
+            onClick={() => {
+              setSourceTab('uci');
+              setSourceError('');
+            }}
+          >
+            Paste UCI
           </button>
 
           <div className="loaded-game-summary">
@@ -720,6 +772,81 @@ export default function App() {
               </button>
               <button type="submit" className="btn btn-sm btn-primary" disabled={exporting || !pgnInput.trim()}>
                 Load PGN
+              </button>
+            </div>
+          </form>
+        )}
+
+        {sourceTab === 'uci' && (
+          <form className="loader-pgn-form" onSubmit={handleLoadUci}>
+            <textarea
+              className="textarea"
+              rows={3}
+              disabled={exporting}
+              value={uciInput}
+              onChange={(e) => setUciInput(e.target.value)}
+              placeholder='Paste UCI moves (e.g. e2e4 e7e5 g1f3 b8c6), engine "position startpos moves ...", or a JSON array...'
+            />
+            <div className="loader-uci-meta">
+              <input
+                type="text"
+                className="input"
+                disabled={exporting}
+                value={uciWhite}
+                onChange={(e) => setUciWhite(e.target.value)}
+                placeholder="White player (optional)"
+                maxLength={40}
+              />
+              <input
+                type="text"
+                className="input"
+                disabled={exporting}
+                value={uciBlack}
+                onChange={(e) => setUciBlack(e.target.value)}
+                placeholder="Black player (optional)"
+                maxLength={40}
+              />
+              <select
+                className="select"
+                disabled={exporting}
+                value={uciResult}
+                onChange={(e) => setUciResult(e.target.value)}
+                aria-label="Game result"
+              >
+                <option value="">Result: Auto</option>
+                <option value="1-0">1-0 (White wins)</option>
+                <option value="0-1">0-1 (Black wins)</option>
+                <option value="1/2-1/2">½-½ (Draw)</option>
+              </select>
+            </div>
+            <div className="loader-pgn-actions">
+              <label className="btn btn-sm file-btn">
+                Upload .uci / .txt
+                <input type="file" accept=".uci,.txt,.json" onChange={handleUciFile} hidden />
+              </label>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setUciInput(EXAMPLE_GAME_UCI);
+                  setUciWhite('Paul Morphy');
+                  setUciBlack('Duke Karl & Count Isouard');
+                  setUciResult('');
+                  activateGame(
+                    parseUciToGameDetail(EXAMPLE_GAME_UCI, {
+                      id: 'opera1858-uci',
+                      whiteName: 'Paul Morphy',
+                      blackName: 'Duke Karl & Count Isouard',
+                    }),
+                    'white',
+                    true,
+                  );
+                }}
+              >
+                Load Example
+              </button>
+              <button type="submit" className="btn btn-sm btn-primary" disabled={exporting || !uciInput.trim()}>
+                Load UCI
               </button>
             </div>
           </form>

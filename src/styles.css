@@ -262,6 +262,22 @@ body,
   gap: 8px;
 }
 
+.loader-uci-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.loader-uci-meta .input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.loader-uci-meta .select {
+  min-width: 130px;
+}
+
 .loader-pgn-actions {
   display: flex;
   align-items: center;

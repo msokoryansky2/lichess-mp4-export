@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_GAME_PGN, parseLichessGameInput } from './lichessApi';
 import { parsePgnToGameDetail } from './pgnLoader';
+import { EXAMPLE_GAME_UCI, parseUciToGameDetail } from './uciLoader';
 import {
   buildShortTimeline,
   createDefaultShortConfig,
@@ -139,5 +140,49 @@ describe('standalone chess-shorts PGN & Lichess helpers', () => {
     // Explicit v2 save still persists soundEnabled
     saveShortOverlayPrefs({ ...cfg, soundEnabled: true }, { hasAnyEval: true, hasAnyClock: false, hasAnyNote: true }, mockStorage);
     expect(loadSavedShortOverlayPrefs(mockStorage)?.soundEnabled).toBe(true);
+  });
+
+  it('parses UCI moves in plain text, engine position command, and JSON formats', () => {
+    // 1. Built-in Opera Game UCI example (includes castling and checkmate detection)
+    const opera = parseUciToGameDetail(EXAMPLE_GAME_UCI, {
+      whiteName: 'Paul Morphy',
+      blackName: 'Allies',
+    });
+    expect(opera.plies).toHaveLength(34);
+    expect(opera.white_name).toBe('Paul Morphy');
+    expect(opera.black_name).toBe('Allies');
+    expect(opera.result).toBe('1-0');
+    expect(opera.plies[23].move_san).toBe('O-O-O');
+    expect(opera.plies[33].move_san).toBe('Rd8#');
+
+    // 2. Engine `position fen ... moves ...` with promotion
+    const promo = parseUciToGameDetail(
+      'position fen 4k3/P7/8/8/8/8/8/4K3 w - - 0 1 moves a7a8q e8d7',
+    );
+    expect(promo.plies).toHaveLength(3);
+    expect(promo.plies[1].move_san).toBe('a8=Q+');
+    expect(promo.plies[1].move_uci).toBe('a7a8q');
+
+    // 3. JSON array and Duolingo-like match JSON
+    const jsonMatch = parseUciToGameDetail(
+      JSON.stringify({
+        match: {
+          moveHistory: ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
+          outcome: 'black',
+          playerColor: 'black',
+          opponentName: 'Oscar',
+        },
+      }),
+    );
+    expect(jsonMatch.plies).toHaveLength(5);
+    expect(jsonMatch.white_name).toBe('Oscar');
+    expect(jsonMatch.black_name).toBe('You');
+    expect(jsonMatch.result).toBe('0-1');
+    expect(jsonMatch.user_color).toBe('black');
+
+    // 4. Pasting plain UCI into parsePgnToGameDetail also falls back gracefully
+    const viaPgn = parsePgnToGameDetail('e2e4 e7e5 g1f3 b8c6');
+    expect(viaPgn.plies).toHaveLength(5);
+    expect(viaPgn.plies[4].move_san).toBe('Nc6');
   });
 });
