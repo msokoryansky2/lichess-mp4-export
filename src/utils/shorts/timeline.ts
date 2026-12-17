@@ -376,7 +376,7 @@ export function createDefaultShortConfig(
   const useFit = maxPly > 46;
   const saved = savedOverlays === undefined ? loadSavedShortOverlayPrefs() : savedOverlays;
   return {
-    aspect: 'vertical',
+    aspect: 'square',
     theme: 'brown',
     orientation: initialOrientation,
     startPly: 0,

@@ -21,6 +21,15 @@ describe('standalone chess-shorts PGN & Lichess helpers', () => {
       gameId: 'q7ZvsdUF',
       orientation: null,
     });
+    expect(parseLichessGameInput('https://lichess.org/embed/game/q7ZvsdUF?theme=auto')).toEqual({
+      gameId: 'q7ZvsdUF',
+      orientation: null,
+    });
+    expect(parseLichessGameInput('https://lichess.org/game/export/q7ZvsdUF.pgn')).toEqual({
+      gameId: 'q7ZvsdUF',
+      orientation: null,
+    });
+    expect(parseLichessGameInput('https://lichess.org/analysis/fromPosition')).toBeNull();
     expect(parseLichessGameInput('not-a-game')).toBeNull();
   });
 
@@ -91,6 +100,7 @@ describe('standalone chess-shorts PGN & Lichess helpers', () => {
     expect(game.plies[31].move_quality).toBe('brilliant'); // 16. Qb8+!!
 
     const cfg = createDefaultShortConfig(game, 'white', null);
+    expect(cfg.aspect).toBe('square');
     expect(cfg.showHeader).toBe(false);
     expect(cfg.showMoveNotation).toBe(false);
     expect(cfg.showResultCard).toBe(true);

@@ -5,20 +5,55 @@ export interface ParsedLichessInput {
   orientation: 'white' | 'black' | null;
 }
 
+const RESERVED_LICHESS_SEGMENTS = new Set([
+  'analysis',
+  'training',
+  'tournament',
+  'broadcast',
+  'practice',
+  'coordinate',
+  'streamer',
+  'timeline',
+  'account',
+  'contact',
+]);
+
 export function parseLichessGameInput(raw: string): ParsedLichessInput | null {
   const input = raw.trim();
   if (!input) return null;
 
-  // Full Lichess URL: https://lichess.org/q7ZvsdUF or https://lichess.org/q7ZvsdUF/black#34
-  const urlMatch = input.match(
-    /(?:https?:\/\/)?(?:www\.)?lichess\.org\/(?:game\/export\/)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(white|black))?/i,
-  );
-  if (urlMatch) {
-    const orient = urlMatch[2]?.toLowerCase();
-    return {
-      gameId: urlMatch[1],
-      orientation: orient === 'black' ? 'black' : orient === 'white' ? 'white' : null,
-    };
+  // Full Lichess URL (supports /, /white, /black, /game/export/, /embed/game/, /embed/, /game/, /api/game/, .pgn, etc.)
+  const hostMatch = input.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*lichess\.org\/[^\s]*/i);
+  if (hostMatch) {
+    try {
+      const candidate = /^https?:\/\//i.test(hostMatch[0]) ? hostMatch[0] : `https://${hostMatch[0]}`;
+      const url = new URL(candidate);
+      let segments = url.pathname.split('/').filter(Boolean);
+
+      if (segments[0]?.toLowerCase() === 'embed' && segments[1]?.toLowerCase() === 'game') {
+        segments = segments.slice(2);
+      } else if (
+        (segments[0]?.toLowerCase() === 'game' && segments[1]?.toLowerCase() === 'export') ||
+        (segments[0]?.toLowerCase() === 'export' && segments[1]?.toLowerCase() === 'game') ||
+        (segments[0]?.toLowerCase() === 'api' && segments[1]?.toLowerCase() === 'game')
+      ) {
+        segments = segments.slice(2);
+      } else if (segments[0]?.toLowerCase() === 'embed' || segments[0]?.toLowerCase() === 'game') {
+        segments = segments.slice(1);
+      }
+
+      const rawId = (segments[0] || '').replace(/\.pgn$/i, '');
+      const idPart = rawId.match(/^([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?$/);
+      if (idPart && !RESERVED_LICHESS_SEGMENTS.has(idPart[1].toLowerCase())) {
+        const orientSeg = segments[1]?.toLowerCase();
+        return {
+          gameId: idPart[1],
+          orientation: orientSeg === 'black' ? 'black' : orientSeg === 'white' ? 'white' : null,
+        };
+      }
+    } catch {
+      // fall through
+    }
   }
 
   // Raw 8-char or 12-char game ID
