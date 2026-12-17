@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_GAME_PGN, parseLichessGameInput } from './lichessApi';
 import { parsePgnToGameDetail } from './pgnLoader';
-import { buildShortTimeline, createDefaultShortConfig } from './shorts/timeline';
+import {
+  buildShortTimeline,
+  createDefaultShortConfig,
+  loadSavedShortOverlayPrefs,
+  saveShortOverlayPrefs,
+} from './shorts/timeline';
 
 describe('standalone chess-shorts PGN & Lichess helpers', () => {
   it('parses Lichess URLs, player orientations, and raw IDs', () => {
@@ -110,5 +115,29 @@ describe('standalone chess-shorts PGN & Lichess helpers', () => {
     expect(tl.hasAnyEval).toBe(true);
     expect(tl.hasAnyNote).toBe(true);
     expect(tl.totalDurationMs).toBeGreaterThan(5000);
+  });
+
+  it('ignores legacy v1 soundEnabled=true so returning visitors default to sounds off', () => {
+    const store = new Map<string, string>([
+      ['chess_shorts_overlays_v1', JSON.stringify({ showCoordinates: false, soundEnabled: true })],
+    ]);
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    };
+
+    const migrated = loadSavedShortOverlayPrefs(mockStorage);
+    expect(migrated).toEqual({ showCoordinates: false });
+
+    const game = parsePgnToGameDetail(EXAMPLE_GAME_PGN);
+    const cfg = createDefaultShortConfig(game, 'white', migrated);
+    expect(cfg.showCoordinates).toBe(false);
+    expect(cfg.soundEnabled).toBe(false);
+
+    // Explicit v2 save still persists soundEnabled
+    saveShortOverlayPrefs({ ...cfg, soundEnabled: true }, { hasAnyEval: true, hasAnyClock: false, hasAnyNote: true }, mockStorage);
+    expect(loadSavedShortOverlayPrefs(mockStorage)?.soundEnabled).toBe(true);
   });
 });

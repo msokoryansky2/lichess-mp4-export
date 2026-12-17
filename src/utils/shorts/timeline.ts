@@ -267,7 +267,8 @@ export function getTurningPointRange(game: GameDetail): { startPly: number; endP
   return { startPly, endPly };
 }
 
-const SHORT_OVERLAY_PREFS_KEY = 'chess_shorts_overlays_v1';
+const LEGACY_SHORT_OVERLAY_PREFS_KEY = 'chess_shorts_overlays_v1';
+const SHORT_OVERLAY_PREFS_KEY = 'chess_shorts_overlays_v2';
 
 export interface SavedShortOverlayPrefs {
   showEvalBar: boolean;
@@ -301,7 +302,9 @@ export function loadSavedShortOverlayPrefs(
 ): Partial<SavedShortOverlayPrefs> | null {
   try {
     if (!storage) return null;
-    const raw = storage.getItem(SHORT_OVERLAY_PREFS_KEY);
+    const rawV2 = storage.getItem(SHORT_OVERLAY_PREFS_KEY);
+    const isLegacy = !rawV2;
+    const raw = rawV2 ?? storage.getItem(LEGACY_SHORT_OVERLAY_PREFS_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -316,7 +319,7 @@ export function loadSavedShortOverlayPrefs(
       'showMoveNotation',
       'showNotes',
       'showResultCard',
-      'soundEnabled',
+      ...(isLegacy ? [] : (['soundEnabled'] as const)),
     ];
     const out: Partial<SavedShortOverlayPrefs> = {};
     for (const k of keys) {
