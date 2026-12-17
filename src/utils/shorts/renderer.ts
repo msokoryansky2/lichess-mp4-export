@@ -13,38 +13,6 @@ import type { PieceImageMap } from './pieces';
 const FONT_SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const FONT_MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
-function easeOut(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - (1 - c) ** 3;
-}
-
-function drawFourPointStar(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number,
-  color: string,
-  alpha: number,
-) {
-  if (outerR <= 0.5 || alpha <= 0.01) return;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4 - Math.PI / 2;
-    const r = i % 2 === 0 ? outerR : innerR;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -189,10 +157,6 @@ function drawBoard(
 
   const lastFrom = step.lastMove?.[0] || null;
   const lastTo = step.lastMove?.[1] || null;
-  const fx = config.showVisualEffects && step.stepIndex > 0;
-  const localMs = Math.max(0, frame.timeMs - step.startMs);
-  const landMs = step.animMs * 0.72;
-  const sinceLandMs = localMs - landMs;
 
   // Draw squares
   for (let row = 0; row < 8; row++) {
@@ -219,51 +183,13 @@ function drawBoard(
     const { col, row } = squareToGrid(step.checkKingSquare, config.orientation);
     const cx = x + (col + 0.5) * sqSize;
     const cy = y + (row + 0.5) * sqSize;
-    const baseAlpha = Math.min(1, (slideProgress - 0.55) / 0.45);
-    const pulse = fx ? 0.85 + 0.15 * Math.sin((localMs / 160) * Math.PI) : 1;
-    const alpha = baseAlpha * pulse;
+    const alpha = Math.min(1, (slideProgress - 0.55) / 0.45);
     const rad = ctx.createRadialGradient(cx, cy, sqSize * 0.08, cx, cy, sqSize * 0.62);
     rad.addColorStop(0, `rgba(235, 30, 30, ${0.88 * alpha})`);
     rad.addColorStop(0.65, `rgba(210, 20, 20, ${0.42 * alpha})`);
     rad.addColorStop(1, 'rgba(200, 0, 0, 0)');
     ctx.fillStyle = rad;
     ctx.fillRect(x + col * sqSize, y + row * sqSize, sqSize, sqSize);
-  }
-
-  // FX: Crisp capture ripple & soft square flash on landing
-  if (fx && step.isCapture && step.capturedSquare && sinceLandMs >= 0 && sinceLandMs <= 320) {
-    const t = sinceLandMs / 320;
-    const eased = easeOut(t);
-    const { col, row } = squareToGrid(step.capturedSquare, config.orientation);
-    const cx = x + (col + 0.5) * sqSize;
-    const cy = y + (row + 0.5) * sqSize;
-
-    ctx.save();
-    ctx.fillStyle = `rgba(255, 248, 230, ${0.18 * (1 - t)})`;
-    ctx.fillRect(x + col * sqSize, y + row * sqSize, sqSize, sqSize);
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, sqSize * (0.18 + 0.4 * eased), 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 244, 214, ${0.62 * (1 - t)})`;
-    ctx.lineWidth = Math.max(1.5, sqSize * 0.032 * (1 - t * 0.55));
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // FX: Subtle check attacker ring so the viewer spots which piece delivered check
-  if (fx && step.isCheck && !step.isCheckmate && lastTo && sinceLandMs >= 0 && sinceLandMs <= 460) {
-    const t = sinceLandMs / 460;
-    const eased = easeOut(t);
-    const { col, row } = squareToGrid(lastTo, config.orientation);
-    const cx = x + (col + 0.5) * sqSize;
-    const cy = y + (row + 0.5) * sqSize;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, sqSize * (0.26 + 0.3 * eased), 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(235, 72, 66, ${0.58 * (1 - t)})`;
-    ctx.lineWidth = Math.max(1.5, sqSize * 0.03 * (1 - t * 0.5));
-    ctx.stroke();
-    ctx.restore();
   }
 
   // Coordinates along left and bottom edges
@@ -290,109 +216,32 @@ function drawBoard(
   }
 
   // Draw pieces
-  const drawPieceAt = (
-    code: PieceCode,
-    px: number,
-    py: number,
-    lifted = false,
-    scale = 1,
-    liftOffsetY = 0,
-    shadowBoost = 1,
-  ) => {
+  const drawPieceAt = (code: PieceCode, px: number, py: number, lifted = false) => {
     const pad = sqSize * 0.05;
-    const baseDrawSize = sqSize - pad * 2;
-    const drawSize = baseDrawSize * scale;
-    const cx = px + sqSize / 2;
-    const cy = py + sqSize / 2 + liftOffsetY;
-    const drawX = cx - drawSize / 2;
-    const drawY = cy - drawSize / 2;
+    const drawSize = sqSize - pad * 2;
     const img = pieces?.[code];
     if (img) {
       if (lifted) {
         ctx.save();
-        ctx.shadowColor = `rgba(0, 0, 0, ${Math.min(0.55, 0.38 * shadowBoost)})`;
-        ctx.shadowBlur = sqSize * 0.16 * shadowBoost;
-        ctx.shadowOffsetY = sqSize * 0.07 * shadowBoost;
-        ctx.drawImage(img, drawX, drawY, drawSize, drawSize);
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+        ctx.shadowBlur = sqSize * 0.16;
+        ctx.shadowOffsetY = sqSize * 0.07;
+        ctx.drawImage(img, px + pad, py + pad, drawSize, drawSize);
         ctx.restore();
       } else {
-        ctx.drawImage(img, drawX, drawY, drawSize, drawSize);
+        ctx.drawImage(img, px + pad, py + pad, drawSize, drawSize);
       }
     }
   };
 
   const isAnimating = slideProgress < 1 && step.slides.length > 0;
   const animatedToSquares = new Set(isAnimating ? step.slides.map((s) => s.to) : []);
-  const landedToSquares = new Set(!isAnimating ? step.slides.map((s) => s.to) : []);
-  const settleScale =
-    fx && !isAnimating && sinceLandMs >= 0 && sinceLandMs <= 120
-      ? 1 - 0.025 * Math.sin(Math.PI * (sinceLandMs / 120))
-      : 1;
-
-  // FX: Checkmate spotlight — gently dim non-participating squares after mating move lands
-  const mateSpotlightActive = fx && step.isCheckmate && sinceLandMs >= 0;
-  const mateFade = mateSpotlightActive ? easeOut(Math.min(1, sinceLandMs / 360)) : 0;
-  const mateSpotSquares = new Set<string>();
-  if (mateSpotlightActive) {
-    if (step.checkKingSquare) mateSpotSquares.add(step.checkKingSquare);
-    if (lastTo) mateSpotSquares.add(lastTo);
-  }
 
   // Draw static pieces from current board (excluding currently sliding destination squares)
   for (const [sq, code] of Object.entries(step.board)) {
     if (animatedToSquares.has(sq)) continue;
-    if (mateSpotlightActive && mateSpotSquares.has(sq)) continue;
     const { col, row } = squareToGrid(sq, config.orientation);
-    const sc = landedToSquares.has(sq) ? settleScale : 1;
-    drawPieceAt(code, x + col * sqSize, y + row * sqSize, false, sc);
-  }
-
-  // Apply subtle dim across non-spotlight squares on checkmate, then draw mating piece & mated king crisp on top
-  if (mateSpotlightActive && mateFade > 0.01) {
-    ctx.save();
-    ctx.fillStyle = `rgba(10, 9, 8, ${0.26 * mateFade})`;
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        const fileIdx = config.orientation === 'white' ? col : 7 - col;
-        const rankNum = config.orientation === 'white' ? 8 - row : row + 1;
-        const sqName = `${String.fromCharCode(97 + fileIdx)}${rankNum}`;
-        if (!mateSpotSquares.has(sqName)) {
-          ctx.fillRect(x + col * sqSize, y + row * sqSize, sqSize + 0.5, sqSize + 0.5);
-        }
-      }
-    }
-    // Crisp subtle frame highlights on mated king and mating piece
-    if (step.checkKingSquare) {
-      const { col, row } = squareToGrid(step.checkKingSquare, config.orientation);
-      ctx.strokeStyle = `rgba(235, 68, 62, ${0.72 * mateFade})`;
-      ctx.lineWidth = Math.max(2, sqSize * 0.03);
-      ctx.strokeRect(
-        x + col * sqSize + ctx.lineWidth / 2,
-        y + row * sqSize + ctx.lineWidth / 2,
-        sqSize - ctx.lineWidth,
-        sqSize - ctx.lineWidth,
-      );
-    }
-    if (lastTo) {
-      const { col, row } = squareToGrid(lastTo, config.orientation);
-      ctx.strokeStyle = `rgba(230, 184, 76, ${0.68 * mateFade})`;
-      ctx.lineWidth = Math.max(2, sqSize * 0.03);
-      ctx.strokeRect(
-        x + col * sqSize + ctx.lineWidth / 2,
-        y + row * sqSize + ctx.lineWidth / 2,
-        sqSize - ctx.lineWidth,
-        sqSize - ctx.lineWidth,
-      );
-    }
-    ctx.restore();
-
-    for (const sq of mateSpotSquares) {
-      const code = step.board[sq];
-      if (!code || animatedToSquares.has(sq)) continue;
-      const { col, row } = squareToGrid(sq, config.orientation);
-      const sc = landedToSquares.has(sq) ? settleScale : 1;
-      drawPieceAt(code, x + col * sqSize, y + row * sqSize, false, sc);
-    }
+    drawPieceAt(code, x + col * sqSize, y + row * sqSize);
   }
 
   // Keep captured piece visible on square until moving piece arrives (~72%)
@@ -408,10 +257,6 @@ function drawBoard(
 
   // Draw sliding pieces on top
   if (isAnimating) {
-    const arch = fx ? Math.sin(Math.PI * slideProgress) : 0;
-    const slideScale = fx ? 1 + 0.08 * arch : 1;
-    const liftY = fx ? -sqSize * 0.045 * arch : 0;
-    const shadowBoost = fx ? 1 + 0.45 * arch : 1;
     for (const slide of step.slides) {
       const fromG = squareToGrid(slide.from, config.orientation);
       const toG = squareToGrid(slide.to, config.orientation);
@@ -420,49 +265,8 @@ function drawBoard(
       // Show original piece during promotion slide until arrival
       const movingCode =
         slideProgress < 0.85 && prevStep.board[slide.from] ? prevStep.board[slide.from] : slide.piece;
-      drawPieceAt(movingCode, x + curCol * sqSize, y + curRow * sqSize, true, slideScale, liftY, shadowBoost);
+      drawPieceAt(movingCode, x + curCol * sqSize, y + curRow * sqSize, true);
     }
-  }
-
-  // FX: Soft halo + 4-point star glint for Promotions, Brilliant (!!), and Great (!) moves
-  const isGlintMove =
-    step.isPromotion || step.quality === 'brilliant' || step.quality === 'great';
-  if (fx && isGlintMove && lastTo && sinceLandMs >= 0 && sinceLandMs <= 520) {
-    const t = sinceLandMs / 520;
-    const eased = easeOut(t);
-    const { col, row } = squareToGrid(lastTo, config.orientation);
-    const cx = x + (col + 0.5) * sqSize;
-    const cy = y + (row + 0.5) * sqSize;
-    const rgb = step.isPromotion
-      ? '230, 184, 76'
-      : step.quality === 'brilliant'
-        ? '27, 173, 166'
-        : '92, 139, 176';
-    const starHex = step.isPromotion
-      ? '#f7dc88'
-      : step.quality === 'brilliant'
-        ? '#7ff0e9'
-        : '#a9d0f5';
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, sqSize * (0.22 + 0.4 * eased), 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(${rgb}, ${0.58 * (1 - t)})`;
-    ctx.lineWidth = Math.max(1.5, sqSize * 0.032 * (1 - t * 0.55));
-    ctx.stroke();
-    ctx.restore();
-
-    const starPhase = Math.sin(Math.PI * t);
-    const starR = sqSize * 0.16 * starPhase;
-    drawFourPointStar(
-      ctx,
-      x + (col + 0.8) * sqSize,
-      y + (row + 0.2) * sqSize,
-      starR,
-      starR * 0.3,
-      starHex,
-      0.92 * starPhase,
-    );
   }
 
   // Move quality badge on destination square

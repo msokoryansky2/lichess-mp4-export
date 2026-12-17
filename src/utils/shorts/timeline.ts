@@ -281,7 +281,6 @@ export interface SavedShortOverlayPrefs {
   showMoveNotation: boolean;
   showNotes: boolean;
   showResultCard: boolean;
-  showVisualEffects: boolean;
   soundEnabled: boolean;
 }
 
@@ -320,7 +319,7 @@ export function loadSavedShortOverlayPrefs(
       'showMoveNotation',
       'showNotes',
       'showResultCard',
-      ...(isLegacy ? [] : (['showVisualEffects', 'soundEnabled'] as const)),
+      ...(isLegacy ? [] : (['soundEnabled'] as const)),
     ];
     const out: Partial<SavedShortOverlayPrefs> = {};
     for (const k of keys) {
@@ -349,7 +348,6 @@ export function saveShortOverlayPrefs(
       showHeader: config.showHeader,
       showMoveNotation: config.showMoveNotation,
       showResultCard: config.showResultCard,
-      showVisualEffects: config.showVisualEffects,
       soundEnabled: config.soundEnabled,
     };
     if (availability.hasAnyEval) {
@@ -400,7 +398,6 @@ export function createDefaultShortConfig(
     showMoveNotation: saved?.showMoveNotation ?? false,
     showNotes: saved?.showNotes ?? (hasNotes && maxPly <= 80),
     showResultCard: saved?.showResultCard ?? true,
-    showVisualEffects: saved?.showVisualEffects ?? false,
     soundEnabled: saved?.soundEnabled ?? false,
     fps: 30,
     customTitle: '',
@@ -503,9 +500,6 @@ export function buildShortTimeline(game: GameDetail, config: ShortConfig): Short
       capturedPiece: motion.capturedPiece,
       isCapture: motion.isCapture,
       isCastle: motion.isCastle,
-      isPromotion:
-        stepIndex > 0 &&
-        (Boolean(p.move_uci && p.move_uci.length >= 5) || Boolean(p.move_san && p.move_san.includes('='))),
       isCheck,
       isCheckmate,
       checkKingSquare,
