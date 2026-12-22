@@ -107,7 +107,7 @@ export const FAMOUS_GAMES: FamousGamePreset[] = [
 13. Bd3 Rd8 14. Qe2 Bb7 15. O-O Ne5 16. Nxe5 Bxe5 17. f4 Bc7
 18. e4 Rac8 19. e5 Bb6+ 20. Kh1 Ng4 21. Be4 Qh4 22. g3 Rxc3!! { Eliminating the defender of e4 while leaving the queen en prise! }
 23. gxh4 Rd2!! { Second rook sacrifice overloading White's queen. } 24. Qxd2 Bxe4+
-25. Qg2 Rh3! { Checkmate is unstoppable on h2 or g2. } 0-1`,
+25. Qg2 Rh3! { Checkmate on h2 is unavoidable. } 0-1`,
   },
   {
     id: 'gold-coin1912',
