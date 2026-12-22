@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FAMOUS_GAMES, type FamousGamePreset } from './data/famousGames';
 import type { GameDetail, LichessUserGameItem } from './types/chess';
 import {
   EXAMPLE_GAME_PGN,
@@ -81,6 +82,7 @@ export default function App() {
   const [sourceError, setSourceError] = useState('');
   const [userGames, setUserGames] = useState<LichessUserGameItem[]>([]);
   const [userGamesOpen, setUserGamesOpen] = useState(false);
+  const [examplesMenuOpen, setExamplesMenuOpen] = useState(false);
 
   // Active game + short config
   const [game, setGame] = useState<GameDetail>(initialGame);
@@ -102,6 +104,7 @@ export default function App() {
   const [lastExport, setLastExport] = useState<ExportResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const examplesMenuRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const audioPlayerRef = useRef<LiveShortAudioPlayer | null>(null);
   const lastCueIdxRef = useRef<number>(-1);
@@ -308,9 +311,13 @@ export default function App() {
     return () => window.cancelAnimationFrame(rafId);
   }, [playing, timeline, config.soundEnabled]);
 
-  // Spacebar toggles preview
+  // Spacebar toggles preview; Escape closes famous-games picker
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && examplesMenuOpen) {
+        setExamplesMenuOpen(false);
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (e.key === ' ' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !exporting) {
         e.preventDefault();
@@ -324,7 +331,32 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [exporting, timeline.totalDurationMs]);
+  }, [exporting, timeline.totalDurationMs, examplesMenuOpen]);
+
+  // Close famous-games menu on outside click
+  useEffect(() => {
+    if (!examplesMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (examplesMenuRef.current && !examplesMenuRef.current.contains(e.target as Node)) {
+        setExamplesMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [examplesMenuOpen]);
+
+  const handleSelectFamousGame = useCallback(
+    (preset: FamousGamePreset) => {
+      try {
+        const detail = parsePgnToGameDetail(preset.pgn, { id: preset.id });
+        activateGame(detail, preset.orientation, true);
+        setExamplesMenuOpen(false);
+      } catch (err) {
+        setSourceError(err instanceof Error ? err.message : 'Could not load selected game.');
+      }
+    },
+    [activateGame],
+  );
 
   const handleLoadLichessUrl = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -647,8 +679,61 @@ export default function App() {
             <span>
               <strong>{game.white_name}</strong> vs <strong>{game.black_name}</strong>{' '}
               <span className="muted">({formatResultCompact(game.result)})</span>
-              {isExample && <span className="badge subtle example-tag">Example</span>}
             </span>
+            <div className="examples-picker" ref={examplesMenuRef}>
+              <button
+                type="button"
+                className={`badge subtle example-tag example-picker-btn ${examplesMenuOpen || isExample ? 'active' : ''}`}
+                disabled={exporting}
+                aria-haspopup="menu"
+                aria-expanded={examplesMenuOpen}
+                onClick={() => setExamplesMenuOpen((open) => !open)}
+                title="Choose from famous master games"
+              >
+                <span>Examples</span>
+                <span className="example-caret" aria-hidden="true">▾</span>
+              </button>
+              {examplesMenuOpen && (
+                <div className="examples-menu" role="menu" aria-label="Famous master games">
+                  <div className="examples-menu-head">
+                    <span>Famous Master Games</span>
+                    <span className="muted mono">{FAMOUS_GAMES.length}</span>
+                  </div>
+                  <div className="examples-menu-list">
+                    {FAMOUS_GAMES.map((preset) => {
+                      const active = isExample && game.id === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          role="menuitem"
+                          className={`example-game-row ${active ? 'active' : ''}`}
+                          onClick={() => handleSelectFamousGame(preset)}
+                        >
+                          <div className="eg-top">
+                            <span className="eg-title">
+                              <strong>{preset.title}</strong>
+                              <span className="muted mono"> · {preset.year}</span>
+                            </span>
+                            <span className="badge subtle mono eg-result">
+                              {formatResultCompact(preset.result)}
+                            </span>
+                          </div>
+                          <div className="eg-meta muted">
+                            <span>
+                              {preset.white} vs {preset.black}
+                            </span>
+                            <span>
+                              {preset.opening} · {preset.movesCount}m
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

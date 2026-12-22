@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FAMOUS_GAMES } from '../data/famousGames';
 import { EXAMPLE_GAME_PGN, parseLichessGameInput } from './lichessApi';
 import { parsePgnToGameDetail } from './pgnLoader';
 import { EXAMPLE_GAME_UCI, parseUciToGameDetail } from './uciLoader';
@@ -184,5 +185,42 @@ describe('standalone chess-shorts PGN & Lichess helpers', () => {
     const viaPgn = parsePgnToGameDetail('e2e4 e7e5 g1f3 b8c6');
     expect(viaPgn.plies).toHaveLength(5);
     expect(viaPgn.plies[4].move_san).toBe('Nc6');
+  });
+
+  it('parses all famous master games with exact ply counts, results, and valid timelines', () => {
+    expect(FAMOUS_GAMES).toHaveLength(11);
+    const ids = new Set(FAMOUS_GAMES.map((g) => g.id));
+    expect(ids.size).toBe(FAMOUS_GAMES.length);
+    expect(ids.has('opera1858')).toBe(true);
+
+    const expectedLastMove: Record<string, { plyCount: number; san: string }> = {
+      opera1858: { plyCount: 33, san: 'Rd8#' },
+      immortal1851: { plyCount: 45, san: 'Be7#' },
+      evergreen1852: { plyCount: 47, san: 'Bxe7#' },
+      'rotlewi-rubinstein1907': { plyCount: 50, san: 'Rh3' },
+      'gold-coin1912': { plyCount: 46, san: 'Qg3' },
+      'immortal-zugzwang1923': { plyCount: 50, san: 'h6' },
+      'game-of-the-century1956': { plyCount: 82, san: 'Rc2#' },
+      'fischer-spassky1972-g6': { plyCount: 81, san: 'Qf4' },
+      'octopus-knight1985': { plyCount: 80, san: 'Re1+' },
+      'kings-walk1991': { plyCount: 67, san: 'Kg5' },
+      'kasparov-immortal1999': { plyCount: 87, san: 'Qa7' },
+    };
+
+    for (const preset of FAMOUS_GAMES) {
+      const game = parsePgnToGameDetail(preset.pgn, { id: preset.id });
+      const exp = expectedLastMove[preset.id];
+      expect(exp, `missing expectation for ${preset.id}`).toBeDefined();
+      expect(game.ply_count, preset.id).toBe(exp.plyCount);
+      expect(game.plies.at(-1)?.move_san, preset.id).toBe(exp.san);
+      expect(game.result, preset.id).toBe(preset.result);
+      expect(game.white_name, preset.id).toBe(preset.white);
+      expect(game.black_name, preset.id).toBe(preset.black);
+      expect(game.opening_name.length, preset.id).toBeGreaterThan(0);
+
+      const cfg = createDefaultShortConfig(game, preset.orientation, null);
+      const tl = buildShortTimeline(game, cfg);
+      expect(tl.totalDurationMs, preset.id).toBeGreaterThan(5000);
+    }
   });
 });
